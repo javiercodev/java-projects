@@ -1,111 +1,90 @@
 import java.util.Random;
-import java.util.Scanner;
+import java.util.Arrays;
 
-public class Minesweeper {
-    
-    private static final int SIZE = 20;
-    private static final int MINES = 4;
+public class MineSweeper {
 
-    // Possible results of revealing a cell.
-    private static final int RESULT_SAFE = 0;
-    private static final int RESULT_MINE = 1;
-    private static final int RESULT_REPEATED = 2;
+    private static final int ROWS = 8;
+    private static final int COLS = 8;
+
+    private static final int MINE = -1;
+    private static final int VOID = 0;
+    private static final int TOTAL_MINES = 10;
 
     public static void main(String[] args) {
-        if (MINES < 0 || MINES >= SIZE) {
-            System.out.println("invalid configuration: mines must be fewer than cells!");
-            return;
+        int[][] board = new int[ROWS][COLS];
+
+        // Fills the board with randomly placed mines.
+        fillMines(new Random(), board);
+        System.out.println(Arrays.deepToString(board));
+        System.out.println();
+
+        // Counts the adjacent mines for each cell.
+        countMines(board);
+        System.out.println(Arrays.deepToString(board));
+
+        // Prints the final board.
+        printBoard(board);
+    }
+
+    // Places the specified number of mines randomly without repeating positions.
+    private static void fillMines(Random r, int[][] board) {
+        int placedMines = 0;
+        while (placedMines < TOTAL_MINES) {
+            int row = r.nextInt(ROWS);
+            int col = r.nextInt(COLS);
+            if (board[row][col] != MINE) {
+                board[row][col] = MINE;
+                placedMines++;
+            }
         }
+    }
 
-        boolean[] mines = new boolean[SIZE];
-        boolean[] revealed = new boolean[SIZE];
-        placeMines(mines, MINES, new Random());
-        int safeCellsLeft = SIZE - MINES;
-
-        try (Scanner s = new Scanner(System.in)) {
-            showBoard(mines, revealed, false);
-            while (safeCellsLeft > 0) {
-                int position = readIntInRange(s, "Position (0-" + (SIZE - 1) + "): ", 0, SIZE - 1);
-                int result = reveal(mines, revealed, position);
-                if (result == RESULT_REPEATED) {
-                    System.out.println("You already revealed that cell!");
-                } else if (result == RESULT_MINE) {
-                    showBoard(mines, revealed, true);
-                    System.out.println("BOOM!");
-                    return;
-                } else {
-                    safeCellsLeft--;
-                    showBoard(mines, revealed, false);
+    private static void countMines(int[][] board) {
+        for (int row = 0; row < board.length; row++) {
+            for (int col = 0; col < board[row].length; col++) {
+                if (board[row][col] != MINE) {
+                    int adjacentMines = countAdjacentMines(board, row, col);
+                    board[row][col] = adjacentMines;
+                }                
+            }
+        }
+    }
+    
+    private static int countAdjacentMines(int[][] board, int row, int col) {
+        int mines = 0;
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                if (i == 0 && j == 0) { continue; } // Skips the current cell.
+                int newRow = row + i;
+                int newCol = col + j;
+                // Checks that the neighboring position is within the board boundaries.
+                if ((newRow >= 0 && newRow < board.length) && (newCol >= 0 && newCol < board[newRow].length)) {
+                    if (board[newRow][newCol] == MINE) { mines++; }
                 }
             }
-            System.out.println("You cleared the board. You win!");
         }
+        return mines;
     }
 
-    // Places exactly 'count' mines in different random cells.
-    private static void placeMines(boolean[] mines, int count, Random r) {
-        int placed = 0;
-        while(placed < count) {
-            int position = r.nextInt(mines.length);
-            if (!mines[position]) {
-                mines[position] = true;
-                placed++;
-            }
-        }
-    }
-
-    // Applies one move and returns what happened (no input or output here).
-    private static int reveal(boolean[] mines, boolean[] revealed, int position) {
-        if (revealed[position]) {
-            return RESULT_REPEATED;
-        }
-        if (mines[position]) {
-            return RESULT_MINE;
-        }
-        revealed[position] = true;
-        return RESULT_SAFE;
-    }
-
-    // Counts the mines int the left and right neighbours.
-    private static int adjacentMines(boolean[] mines, int position) {
-        int count = 0;
-        if (position > 0 && mines[position - 1]) { count ++; } // Left.
-        if (position < mines.length - 1 && mines[position + 1]) { count++; } // Right.
-        return count;
-    }
-
-    // Prints two rows: indices and cells ('#' hidden, digit = nearby mines, '*' mine).
-    private static void showBoard(boolean[] mines, boolean[] revealed, boolean showMines) {
-        for (int i = 0; i < mines.length; i++) {
-            System.out.printf("%2d ", i);
+    private static void printBoard(int[][] board) {
+        System.out.println("     ");
+        // Prints the column indices.
+        for (int j = 0; j < board[0].length; j++) {
+            System.out.print("    " + (j + 1));
         }
         System.out.println();
-        for (int i = 0; i < mines.length; i++) {
-            char cell = '#';
-            if (revealed[i]) {
-                cell = (char) ('0' + adjacentMines(mines, i));
-            } else if (showMines && mines[i]) {
-                cell = '*';
-            }
-            System.out.printf("%2c ", cell);
-        }
-        System.out.println();
-        System.out.println();
-    }
 
-    // Asks for an integer within [min, max], repeating until valid.
-    private static int readIntInRange(Scanner s, String prompt, int min, int max) {
-        while (true) {
-            System.out.print(prompt);
-            try {
-                int value = Integer.parseInt(s.nextLine().trim());
-                if (value >= min && value <= max) {
-                    return value;
+        // Prints the row indices and cell values.
+        for (int i = 0; i < board.length; i++) {
+            System.out.print((i + 1) + "   ");
+            for (int j = 0; j < board[i].length; j++) {
+                switch (board[i][j]) {
+                    case MINE -> System.out.print("*    ");
+                    case VOID -> System.out.print(".    ");
+                    default -> System.out.print(board[i][j] + "    ");
                 }
-                System.out.println("enter a position between " + min + " and " + max + ".");
-            } catch (NumberFormatException e) {
-                System.out.println("invalid num!");
             }
+            System.out.println();
         }
     }
 }
